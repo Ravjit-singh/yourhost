@@ -13,15 +13,54 @@ C_RESET='\e[0m'
 
 clear
 
-echo -e "${C_CYAN}${C_BOLD}"
-cat << "EOF"
- __     __               _    _           _   
- \ \   / /__  _   _ _ __| |  | | ___  ___| |_ 
-  \ \ / / _ \| | | | '__| |__| |/ _ \/ __| __|
-   \ V / (_) | |_| | |  |  __  | (_) \__ \ |_ 
-    \_/ \___/ \__,_|_|  |_|  |_|\___/|___/\__|
+# ==========================================
+# Responsive ASCII Art Header (YourHost)
+# ==========================================
+# Fetch terminal width (with fallbacks for maximum compatibility)
+TERM_WIDTH=$(tput cols 2>/dev/null || stty size 2>/dev/null | awk '{print $2}' || echo 80)
+
+if [ "$TERM_WIDTH" -ge 60 ]; then
+    # Large layout for wide terminals
+    ASCII_ART=$(cat << "EOF"
+   __  __                     __  __           __ 
+   \ \/ /___  __  _______    / / / /___  _____/ /_
+    \  / __ \/ / / / ___/   / /_/ / __ \/ ___/ __/
+    / / /_/ / /_/ / /      / __  / /_/ (__  ) /_  
+   /_/\____/\__,_/_/      /_/ /_/\____/____/\__/  
 EOF
+)
+elif [ "$TERM_WIDTH" -ge 42 ]; then
+    # Medium layout for standard portrait mobile screens
+    ASCII_ART=$(cat << "EOF"
+   __  __             __ __         __ 
+   \ \/ /__  __ ______/ // /__  ___ / /_
+    \  / _ \/ // / __/ _  / _ \(_-</ __/
+    /_/\___/\_,_/_/ /_//_/\___/___/\__/ 
+EOF
+)
+else
+    # Small condensed layout for very narrow terminals
+    ASCII_ART=$(cat << "EOF"
+   __ __         __ __       __
+   \ V /__ _  _ | || |___ __| |_
+    | |/ _` || || || / _ \_-<  _|
+    |_|\__/_||_||_||_\___/__/\__|
+EOF
+)
+fi
+
+echo -e "${C_CYAN}${C_BOLD}"
+# Dynamically center the chosen ASCII art block based on terminal width
+while IFS= read -r line; do
+    pad=$(( (TERM_WIDTH - ${#line}) / 2 ))
+    [ $pad -lt 0 ] && pad=0
+    printf "%*s%s\n" $pad "" "$line"
+done <<< "$ASCII_ART"
 echo -e "${C_RESET}"
+
+# ==========================================
+# Preserved Original Script Logic
+# ==========================================
 echo -e "${C_MAGENTA}${C_BOLD}=================================================${C_RESET}"
 echo -e "${C_GREEN}${C_BOLD}     Starting Minecraft Bedrock + UI Setup...    ${C_RESET}"
 echo -e "${C_MAGENTA}${C_BOLD}=================================================${C_RESET}\n"
