@@ -1,142 +1,117 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-# ==========================================
-# Terminal Color Codes
-# ==========================================
-C_CYAN='\e[36m'
-C_GREEN='\e[32m'
-C_YELLOW='\e[33m'
-C_RED='\e[31m'
-C_MAGENTA='\e[35m'
-C_BOLD='\e[1m'
-C_RESET='\e[0m'
+BUNDLE_URL="https://github.com/Ravjit-singh/yourhost/releases/latest/download/yourhost-bundle.zip"
+PS1_URL="https://raw.githubusercontent.com/Ravjit-singh/yourhost/main/install.ps1"
 
-clear
+# --- CASE 1: WINDOWS (Git Bash / MSYS / Cygwin) ---
+case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*)
+        echo ">>> Windows detected. Handing off to PowerShell installer..."
+        powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "irm '$PS1_URL' | iex"
+        exit 0
+        ;;
+esac
 
-# ==========================================
-# Responsive ASCII Art Header (YourHost)
-# ==========================================
-# Fetch terminal width (with fallbacks for maximum compatibility)
-TERM_WIDTH=$(tput cols 2>/dev/null || stty size 2>/dev/null | awk '{print $2}' || echo 80)
+# --- CASE 2: ANDROID TERMUX (proot-distro Debian + Box64) ---
+if [ -n "${TERMUX_VERSION:-}" ] || [ -d "/data/data/com.termux" ]; then
+    echo ">>> Detected Android Termux. Installing proot-distro Debian + Box64..."
+    pkg update -y
+    pkg install -y proot-distro curl unzip
 
-if [ "$TERM_WIDTH" -ge 60 ]; then
-    # Large layout for wide terminals
-    ASCII_ART=$(cat << "EOF"
-   __  __                     __  __           __ 
-   \ \/ /___  __  _______    / / / /___  _____/ /_
-    \  / __ \/ / / / ___/   / /_/ / __ \/ ___/ __/
-    / / /_/ / /_/ / /      / __  / /_/ (__  ) /_  
-   /_/\____/\__,_/_/      /_/ /_/\____/____/\__/  
-EOF
-)
-elif [ "$TERM_WIDTH" -ge 42 ]; then
-    # Medium layout for standard portrait mobile screens
-    ASCII_ART=$(cat << "EOF"
-   __  __             __ __         __ 
-   \ \/ /__  __ ______/ // /__  ___ / /_
-    \  / _ \/ // / __/ _  / _ \(_-</ __/
-    /_/\___/\_,_/_/ /_//_/\___/___/\__/ 
-EOF
-)
-else
-    # Small condensed layout for very narrow terminals
-    ASCII_ART=$(cat << "EOF"
-   __ __         __ __       __
-   \ V /__ _  _ | || |___ __| |_
-    | |/ _` || || || / _ \_-<  _|
-    |_|\__/_||_||_||_\___/__/\__|
-EOF
-)
-fi
+    if [ ! -d "$PREFIX/var/lib/proot-distro/installed-rootfs/debian" ]; then
+        proot-distro install debian
+    fi
 
-echo -e "${C_CYAN}${C_BOLD}"
-# Dynamically center the chosen ASCII art block based on terminal width
-while IFS= read -r line; do
-    pad=$(( (TERM_WIDTH - ${#line}) / 2 ))
-    [ $pad -lt 0 ] && pad=0
-    printf "%*s%s\n" $pad "" "$line"
-done <<< "$ASCII_ART"
-echo -e "${C_RESET}"
-
-# ==========================================
-# Preserved Original Script Logic
-# ==========================================
-echo -e "${C_MAGENTA}${C_BOLD}=================================================${C_RESET}"
-echo -e "${C_GREEN}${C_BOLD}     Starting Minecraft Bedrock + UI Setup...    ${C_RESET}"
-echo -e "${C_MAGENTA}${C_BOLD}=================================================${C_RESET}\n"
-
-# 1. Install Termux requirements
-echo -e "${C_YELLOW}[1/4] Installing Termux dependencies...${C_RESET}"
-pkg update -y
-pkg install proot-distro wget unzip termux-api -y
-
-# 2. Install Debian
-echo -e "\n${C_YELLOW}[2/4] Setting up Debian subsystem...${C_RESET}"
-proot-distro install debian
-
-# 3. Configure Debian and Download Files
-echo -e "\n${C_YELLOW}[3/4] Forging container environment... (This may take a minute)${C_RESET}"
-
-# Execute commands directly inside Debian
-proot-distro login debian -- bash -c '
+    proot-distro login debian -- env BUNDLE_URL="$BUNDLE_URL" bash -s << 'DEBIAN_EOF'
+set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
-echo "-> Installing base dependencies & Minecraft Network Libs..."
-apt update -y > /dev/null 2>&1
-apt install wget unzip nodejs gnupg libcurl4 libcurl3-gnutls -y > /dev/null 2>&1
+echo "[1/4] Installing base packages inside Debian..."
+apt-get update -y
+apt-get install -y curl unzip tar ca-certificates gnupg
 
-echo "-> Installing Box64 (x86_64 Translator for Android)..."
-wget -q https://raw.githubusercontent.com/Pi-Apps-Coders/box64-debs/master/box64.list -O /etc/apt/sources.list.d/box64.list
-wget -qO- https://raw.githubusercontent.com/Pi-Apps-Coders/box64-debs/master/KEY.gpg | gpg --dearmor --yes -o /etc/apt/trusted.gpg.d/box64-debs-archive-keyring.gpg
-apt update -y > /dev/null 2>&1
-apt install box64-android -y > /dev/null 2>&1
+# Install Node.js LTS (Node 20+) if missing or too old
+if ! command -v node >/dev/null 2>&1 || [ "$(node -v | sed 's/v//' | cut -d. -f1)" -lt 18 ]; then
+    echo "[2/4] Installing Node.js 20 LTS..."
+    curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
+    apt-get install -y nodejs
+fi
 
+# Install Box64 on ARM64 devices so x86_64 bedrock_server runs natively
+ARCH="$(uname -m)"
+if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then
+    if ! command -v box64 >/dev/null 2>&1; then
+        echo "[3/4] Installing Box64 for ARM64..."
+        curl -fsSL https://ryanfortner.github.io/box64-debs/box64.list -o /etc/apt/sources.list.d/box64.list
+        curl -fsSL https://ryanfortner.github.io/box64-debs/KEY.gpg | gpg --dearmor -o /etc/apt/trusted.gpg.d/box64-debs-archive-keyring.gpg
+        apt-get update -y
+        apt-get install -y box64-generic-arm || apt-get install -y box64 || echo "[WARN] Box64 apt install failed; install box64 manually inside Debian."
+    fi
+fi
+
+echo "[4/4] Downloading YourHost bundle..."
 mkdir -p /root/server
 cd /root/server
+curl -fsSL "$BUNDLE_URL" -o yourhost-bundle.zip
+unzip -oq yourhost-bundle.zip
+rm -f yourhost-bundle.zip
+[ -f package.json ] || npm init -y >/dev/null
+npm install --omit=dev --no-audit --no-fund
+DEBIAN_EOF
 
-echo "-> Fetching Minecraft & UI Bundle from GitHub..."
-wget -q -O bundle.zip https://github.com/Ravjit-singh/yourhost/releases/download/v1.2/backend_bundle_v1.2.zip
+    cat > "$PREFIX/bin/yourhost" << 'LAUNCHER_EOF'
+#!/usr/bin/env bash
+termux-wake-lock 2>/dev/null || true
+trap 'termux-wake-unlock 2>/dev/null || true' EXIT
+proot-distro login debian -- bash -c "cd /root/server && node server.js"
+LAUNCHER_EOF
+    chmod +x "$PREFIX/bin/yourhost"
 
-echo "-> Extracting files..."
-unzip -o bundle.zip > /dev/null 2>&1
-rm bundle.zip
+    echo ""
+    echo ">>> YourHost installed on Termux! <<<"
+    echo "Start anytime by typing:  yourhost"
+    echo "Dashboard URL:            http://localhost:3005"
+    exit 0
+fi
 
-chmod +x bedrock_server
+# --- CASE 3: NATIVE LINUX (Debian/Ubuntu, Fedora, Arch) ---
+echo ">>> Detected Native Linux ($(uname -m)). Installing YourHost..."
+INSTALL_DIR="$HOME/yourhost"
+SUDO=""
+[ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1 && SUDO="sudo"
 
-echo "-> Fetching Native Playit Binary (UDP Game Tunnel)..."
-wget -q https://github.com/playit-cloud/playit-agent/releases/latest/download/playit-linux-aarch64 -O /usr/local/bin/playit
-chmod +x /usr/local/bin/playit
+if command -v apt-get >/dev/null 2>&1; then
+    $SUDO apt-get update -y
+    $SUDO apt-get install -y curl unzip tar ca-certificates
+    if ! command -v node >/dev/null 2>&1 || [ "$(node -v | sed 's/v//' | cut -d. -f1)" -lt 18 ]; then
+        curl -fsSL https://deb.nodesource.com/setup_20.x | $SUDO -E bash -
+        $SUDO apt-get install -y nodejs
+    fi
+elif command -v dnf >/dev/null 2>&1; then
+    $SUDO dnf install -y curl unzip tar nodejs npm
+elif command -v pacman >/dev/null 2>&1; then
+    $SUDO pacman -Sy --noconfirm curl unzip tar nodejs npm
+else
+    echo "[WARN] Unknown package manager. Make sure node (18+), npm, curl, unzip, and tar are installed."
+fi
 
-echo "-> Forging Container Boot Script..."
-cat << "EOF_SCRIPT" > /root/start.sh
-#!/bin/bash
-echo -e "\e[36m[DEBIAN] Igniting Playit UDP Tunnel...\e[0m"
-playit --secret-path /root/server/playit.toml &
+mkdir -p "$INSTALL_DIR"
+cd "$INSTALL_DIR"
+curl -fsSL "$BUNDLE_URL" -o yourhost-bundle.zip
+unzip -oq yourhost-bundle.zip
+rm -f yourhost-bundle.zip
+[ -f package.json ] || npm init -y >/dev/null
+npm install --omit=dev --no-audit --no-fund
 
-echo -e "\e[32m[DEBIAN] Igniting YourHost Core...\e[0m"
-cd /root/server && node server.js
-EOF_SCRIPT
+mkdir -p "$HOME/.local/bin"
+cat > "$HOME/.local/bin/yourhost" << EOF
+#!/usr/bin/env bash
+cd "$INSTALL_DIR" && node server.js
+EOF
+chmod +x "$HOME/.local/bin/yourhost"
 
-chmod +x /root/start.sh
-'
-
-# 4. Final Polish & Launch
-echo -e "\n${C_YELLOW}[4/4] Setup complete! Binding system shortcuts...${C_RESET}"
-
-# Create a permanent shortcut in Termux
-echo 'proot-distro login debian -- bash /root/start.sh' > $PREFIX/bin/start-mc
-chmod +x $PREFIX/bin/start-mc
-
-echo -e "${C_GREEN}✔️  Container shortcut created!${C_RESET}"
-echo -e "${C_CYAN}    To launch manually in the future, just type: ${C_BOLD}start-mc${C_RESET}\n"
-
-# Tell Termux to open the user's web browser to your custom frontend
-echo -e "${C_MAGENTA}🚀 Opening Web UI...${C_RESET}"
-termux-open-url http://localhost:3005
-
-# Failsafe: Kill any old processes running on port 3005 to prevent jams
-proot-distro login debian -- bash -c "pkill node; pkill playit" > /dev/null 2>&1
-
-# Boot the backend!
-echo -e "${C_GREEN}${C_BOLD}Starting Server Engine...${C_RESET}"
-start-mc
+echo ""
+echo ">>> YourHost installed at $INSTALL_DIR! <<<"
+echo "Run anytime with:  $HOME/.local/bin/yourhost"
+echo "Dashboard URL:     http://localhost:3005"
