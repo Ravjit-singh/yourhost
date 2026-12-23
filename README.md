@@ -1,124 +1,94 @@
-YourHost
+# YourHost
 
-A professional-grade, automated deployment pipeline designed to containerize, orchestrate, and host high-performance Minecraft Bedrock Server instances directly on Android hardware platforms. By leveraging virtualization layers and architecture emulation mechanics, YourHost abstracts complex command-line workflows into a highly responsive, mobile-optimized central management dashboard.
+A lightweight, cross-platform **Minecraft Bedrock Dedicated Server** manager with a mobile-friendly web dashboard, **direct Google Drive sync** (no `rclone` required), multi-host locking, and an Aternos-style **Players & Permissions** panel.
 
----
-
-## Table of Contents
-1. [Core Architecture & Design](#1-core-architecture--design)
-2. [Key Features](#2-key-features)
-3. [System Requirements](#3-system-requirements)
-4. [Installation Guide](#4-installation-guide)
-5. [Configuration](#5-configuration)
-6. [Security & Best Practices](#6-security--best-practices)
-7. [Roadmap](#7-roadmap)
-8. [License](#8-license)
+> **Version:** `v1.3` — Unified Cross-Platform Hosting & Direct Drive Sync
 
 ---
 
-## 1. Core Architecture & Design
+## Features
 
-YourHost operates on a decoupled multi-tiered architecture that integrates a low-overhead emulation runtime with an asynchronous management framework.
-
-*   **Virtualization Subsystem:** The deployment utilizes a lightweight PRoot environment to isolate and execute a stable Debian distribution inside the Android userspace application sandbox.
-*   **Architecture Translation Layer:** Because official high-performance server binaries are compiled compiled exclusively for the x86_64 CPU instruction set, YourHost implements a highly optimized **Box64 emulation layer** to intercept and translate execution loops natively into ARM64 system calls on modern mobile System-on-Chips (SoCs).
-*   **Asynchronous Interface Middleware:** A robust Node.js backend handles event-driven tracking. Utilizing the native `child_process` API, the process lifecycle is fully managed, capturing real-time hardware status changes, operational configurations, and log inputs via WebSocket protocols.
-
----
-
-## 2. Key Features
-
-*   **Automated Bootstrap Sequence:** A streamlined terminal initialization sequence patches software dependencies, registers underlying file trees, and provisions virtual routing hooks automatically.
-*   **Dynamic Network Interfaces:** The monitoring agent detects internal, local area network (LAN) network interface changes dynamically to expose target connection parameters directly to server administrators.
-*   **Stateful Process Termination:** Includes custom thread management loops. Upon executing a server shutdown signal, the middleware ensures full flushing of volatile system caches, execution data blocks, and world chunks to permanent disk targets before gracefully dropping background application instances.
-*   **Graphical Rule Control Panel:** Integrates structural parser routines that directly map underlying key-value gameplay parameters into actionable web browser interfaces for administrative ease.
-
----
-
-## 3. System Requirements
-
-### Hardware Prerequisites
-*   **Processor:** Minimum ARM64-v8a based processor architecture (e.g., Qualcomm Snapdragon, MediaTek Dimensity platforms).
-*   **Memory:** Minimum 4 GB of available system RAM; 6 GB or higher recommended for parallel active game client pipelines.
-*   **Storage:** 2 GB of solid-state storage allocation for standard environments; expanded storage pools required for progressive chunk growth and backup matrices.
-
-### Software Prerequisites
-*   **Host OS Platform:** Android 9.0 or higher.
-*   **Target Application Terminal:** Termux package distribution sourced exclusively via the official F-Droid package center.
+* **Unified Cross-Platform Runtime:** Automatically detects your OS and downloads the official Minecraft Bedrock server binary on first launch:
+  * **Windows x64:** Runs native `bedrock_server.exe` (`bin-win`).
+  * **Linux x64:** Runs native `bedrock_server` (`bin-linux`).
+  * **Android (Termux):** Installs `proot-distro` Debian + **Box64** and translates `x86_64` `bedrock_server` on ARM64 hardware.
+* **Lightweight Release Bundle (~0.5 MB):** Only ships the Node.js backend (`server.js`, `syncManager.js`) and modular frontend (`public/`). Your worlds, configs, permissions, and server binaries stay separate and preserved during updates.
+* **Direct Google Drive Sync ("Pass-the-Torch" Hosting):**
+  * Built-in Google Drive API v3 client—no `rclone` installation needed.
+  * **Host-only authorization:** Only the server host links their Google Cloud Desktop App OAuth Client ID & Secret once.
+  * **Friend Sync Keys (`YH2:...`):** Share one key with trusted friends so they can join, pull, and host locally with zero Google Cloud setup.
+  * **Atomic snapshots:** Bundles `worlds/`, `server.properties`, `permissions.json`, `allowlist.json`, `banned_players.json`, and `players_cache.json` into SHA-256-verified `.tar.gz` archives.
+  * **Smart pack sync:** Bundles custom `resource_packs/` and `behavior_packs/` (skipping built-in Mojang packs) into a single archive and only re-uploads when changed.
+  * **Multi-host lock & safety:** Uses `host.lock` with a live heartbeat to prevent two hosts from overwriting each other. If auto-push fails on Stop, Node stays open and saves a recovery snapshot in `backups/unsynced-*.tar.gz`.
+  * **History pruning & rollback:** Keeps the last **3** snapshots by default (configurable up to 20) and supports one-click rollback.
+* **Players & Permissions Panel:**
+  * Live online player list with instant `role`, `gamemode`, `msg`, `tp`, `clear effects`, `kill`, `kick`, and `ban` actions.
+  * Individual role editor (`permissions.json`: `visitor`, `member`, `operator`) with automatic XUID-to-gamertag resolution.
+  * Allowlist manager (`allowlist.json`) with live toggle and `ignoresPlayerLimit`.
+  * Persistent **Ban Guard** (`banned_players.json`) that auto-kicks banned players on connect and syncs across all hosts.
 
 ---
 
-## 4. Installation Guide
+## One-Line Installation
 
-Execute the deployment process precisely via the system commands outlined below.
+Pick the command for your terminal on a fresh device:
 
-### Step 1: Install the Correct Terminal Application
-Obtain and install the **Termux** environment exclusively via the **F-Droid** package manager. 
+| Platform | Install Command |
+| :--- | :--- |
+| **Windows (PowerShell)** | `irm https://raw.githubusercontent.com/Ravjit-singh/yourhost/main/install.ps1 \| iex` |
+| **Android (Termux), Linux, or Git Bash** | `curl -fsSL https://raw.githubusercontent.com/Ravjit-singh/yourhost/main/install.sh \| bash` |
 
-**CRITICAL WARNING:** Do not utilize the Google Play Store variant of Termux under any circumstances. The Play Store release is officially deprecated, lacks the target repository path mirrors required for package dependencies, and will produce unrecoverable fatal allocation crashes during compilation loops.
+> *On a brand-new Termux install where `curl` isn't present yet, run `pkg install -y curl` first.*
 
-### Step 2: Invoke the Remote Installation Script
-Open the fresh Termux console interface, execute the following script pipeline directly, and press enter to instantiate structural configuration routines:
+---
 
-```env
-curl -sL [https://raw.githubusercontent.com/Ravjit-singh/yourhost/main/install.sh](https://raw.githubusercontent.com/Ravjit-singh/yourhost/main/install.sh) | bash
+## Starting YourHost
 
-```
+| Platform | How to Launch |
+| :--- | :--- |
+| **Windows** | Double-click the **YourHost** Desktop shortcut or run `%USERPROFILE%\YourHost\start-yourhost.cmd` |
+| **Android (Termux)** | Run `yourhost` |
+| **Linux** | Run `~/.local/bin/yourhost` |
 
-### Step 3: Access the Management Matrix
+Open the dashboard at **`http://localhost:3005`** (or `http://<your-local-ip>:3005` from another device on the same Wi-Fi).  
+Minecraft Bedrock connects on port **`19132` (UDP)**.
 
-Upon full resolution of package binaries and components, the console workspace will emit a confirmation status statement containing your structural interface link:
+---
+
+## Setting Up Google Drive Sync
+
+### For the Host (One-Time Setup)
+1. Open the dashboard and go to the **Cloud Sync** tab.
+2. In **Google Cloud Console**, enable the **Google Drive API**, configure **Google Auth Platform** (Audience: External, add your Gmail under **Test users**), and create a **Desktop app** OAuth Client ID.
+3. Paste your **Client ID** and **Client Secret** under **1. Host Authorization** and click **1. Authorize Google Drive**. Complete the browser sign-in.
+4. Under **2. Shared Folder & Sync Settings**, enter your **Host Name**, paste a Google Drive folder URL (or leave blank to auto-create `YourHost-Shared`), check **Enable Sync**, and click **Save Settings** → **Test Connection**.
+5. Click **Push World & Changed Packs** (or Start & Stop the server once) to create **Revision `#1`**.
+
+### For Friends (Zero Google Login)
+1. On the Host's **Cloud Sync** tab, click **Copy Friend Sync Key (`YH2`)**.
+2. Send that key privately to trusted friends.
+3. On their device, they open YourHost → **Cloud Sync**, paste the `YH2:...` key under **Friend Joining a Server?**, enter their own **Host Name**, and click **Join & Link**.
+4. From then on, hitting **Start** pulls the newest world and locks `host.lock`; hitting **Stop** pushes their progress back and unlocks it for the next host.
+
+> **Security Note:** A `YH2:` Friend Sync Key contains the OAuth refresh token for the authorized Google account. Only share it with trusted friends (a dedicated Google account for the server is recommended), and never commit `sync_auth.json` or `sync_config.json` to GitHub. You can revoke access anytime in your Google Account Security settings.
+
+---
+
+## Project Structure
 
 ```text
-Access locally via: http://<IP_ADDRESS_HERE>:3005
-
-```
-
-Copy the respective URL, load it inside any standard client web browser framework, and issue an operational command to initialize your game server.
-
-### Step 4: Native Instance Bootstrapping
-
-When restarting an instance after an infrastructure shutdown or a system device reboot, issue the registered global alias directly to initialize all target environments and open browser views natively:
-
-```bash
-start-mc
-
+yourhost/
+├── server.js          # Express + Socket.IO backend, Bedrock runner & auto-updater
+├── syncManager.js     # Built-in Google Drive API v3 client, locking & pack bundler
+├── package.json
+├── icon-512.png       # Optional dashboard logo
+└── public/
+    ├── index.html     # Dashboard UI
+    └── app.js         # Client logic (Socket.IO, Cloud Sync, Players panel)
 ```
 
 ---
 
-## 5. Configuration
+## License
 
-System behavior parameters and game settings are handled natively by your host server container instance.
-
-* **Default Web Dashboard Port:** `3005`
-* **Default Minecraft Transport Port:** `19132` (UDP protocol layer)
-
-To apply individual game mutations, rules, or operational criteria, navigate directly to the **Game Settings** matrix panel built inside your browser dashboard workspace. Changes are compiled, mapped, and synchronized cleanly back to the underlying server configuration file trees upon submission.
-
----
-
-## 6. Security & Best Practices
-
-* **Storage Permissions Authorization:** Ensure explicit Android application access permission is authorized upon installation prompts. Denial of service paths will prevent the backup archiving systems from writing secure archival `.tar.gz` packages to cold local directories.
-* **Process Isolation Management:** Refrain from issuing manual execution termination overrides directly via third-party application task-killers. Use the primary graphical interface **Stop** toggle button to secure full write-back operations, mitigating any risk of database chunk parsing corruption.
-* **LAN Connectivity Security:** The application binds operational scopes natively to port endpoints inside your immediate LAN interface. For public wide area network (WAN) multi-player connectivity, ensure you deploy secure tunneling infrastructure agents, including ZeroTier, Tailscale, or Playit.gg daemons.
-
----
-
-## 7. Roadmap
-
-* **v1.2.0:** Auto-scraping update mechanics to systematically monitor and pull official Minecraft server engine file updates from production distribution nodes without wiping user workspaces.
-* **v1.3.0:** Native implementation of virtual hardware diagnostics monitoring interfaces, utilizing continuous background metrics loops for processing memory, system temperatures, and clock parameters.
-* **v2.0.0:** Fully unified browser file managers allowing asynchronous drop, drag, and storage distribution of server additions, behavior assets, and world templates.
-
----
-
-## 8. License
-
-This project is open-source software licensed under the **Non Commercial License**.
-
-
-```
-
-```
+See the [LICENCE](./LICENCE) file for details.
